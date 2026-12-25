@@ -1,3 +1,5 @@
+English · [한국어](imu_merge_KO.md)
+
 # imu_merge — several IMUs into one
 
 > **Summary**: At every sample of the reference input, the other inputs are interpolated to that time, turned into `output_frame` and averaged.
@@ -41,15 +43,36 @@ With a single entry in `input_topics` the message is only rotated and passed on 
 
 ## Latency
 
-About one period of the slowest input plus its transport delay. In the tests (50 Hz with 4 ms delay + 20 Hz with 15 ms): 40 ms on average, 59 ms at most. When an input stops, up to `timeout_sec` more, once.
+About one period of the slowest input plus its transport delay: see the table below. When an input stops, up to `timeout_sec` more, once.
+
+## Measured
+
+From `srf_imu_tests` on a laptop, 2026-12-23: a known hand-held motion, measured by simulated IMUs (phone 50 Hz with 4 ms delay, board 20 Hz with 15 ms, another phone 100 Hz with 8 ms). Errors are RMS per axis against the truth. **Not measured yet on a robot or with real IMUs**, nor its CPU load.
+
+| Case | Angular velocity (rad/s) | Linear acceleration (m/s²) | Latency (ms) |
+|---|---|---|---|
+| No noise, two inputs: what interpolation leaves | 0.0002 | 0.0024 | |
+| Phone + board, walking (40 runs) | 0.0027, best single 0.0029 | 0.048, best single 0.053 | 40, at most 59 |
+| Phone + board, twice the motion (40 runs) | 0.0027, best single 0.0029 | 0.050, best single 0.053 | 40, at most 59 |
+| Phone + board, at rest (40 runs) | 0.0025, best single 0.0029 | 0.046, best single 0.053 | 40, at most 59 |
+| All three, walking (40 runs) | 0.0021, best single 0.0029 | 0.034, best single 0.053 | 40, at most 59 |
+| An input leaves and returns: largest step | 0.0014 | 0.015 | at most 128 |
+| One of three has a wrong unit or sign (7 kinds) | at most 0.0023 | at most 0.039 | |
+| The board stamps 10 ms late, no noise | **0.0089** | **0.061** | |
+
+The gain over the best single input is small with two inputs (5–13 %), larger with three (27 % and 36 %). A late stamp costs more than the noise: the last row.
 
 ## Caveats and limitations
 
 - The average is only as good as the weights. Drivers that send no covariance get equal weights: give `*_stddev` when one IMU is clearly better.
 - All inputs must be stamped on one clock (iphone-srf and android-srf convert the phone's time to the PC's).
-- Stamps are trusted. A driver that stamps on arrival is late by its transport delay; at 10 ms the merged error grew to about 0.009 rad/s and 0.06 m/s² in a hand-held motion without noise.
+- Stamps are trusted. A driver that stamps on arrival is late by its transport delay (last row of [Measured](#measured)).
 - At start, until a second input has arrived, the first one goes out unchecked.
 - With three inputs of which two are wrong in the same way, the good one is left out.
+
+## Related docs
+
+- [Architecture](architecture.md) — parts, flow and the states of an input
 
 ## Source locations
 
